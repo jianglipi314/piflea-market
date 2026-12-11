@@ -198,14 +198,13 @@ export async function loadChatList(markViewed = false) {
     list.innerHTML = list2
       .map((g) => {
         const last = g.lastMsg; // 最新一条消息（API 返回为倒序，不能取数组末位）
-        const isMeSender = last && last.from_uid === me;
         const unread = isConvUnread(g, me);
         const item = state.items.find(
           (x) => x.id === Number(g.itemId) || x.id === g.itemId
         );
-        const sellerName = isMeSender
-          ? item ? item.seller : '卖家'
-          : item ? item.seller || '卖家' : '买家';
+        // 买家侧对方是卖家，显示卖家名；卖家侧对方是买家，暂显示“买家”，避免显示自己
+        const isSeller = !!(item && item.owner_id && String(item.owner_id) === String(me));
+        const peerName = isSeller ? '买家' : (item ? (item.seller || '卖家') : '卖家');
 
         // 未读会话：标题加粗 + 红点，预览加重
         const nameStyle = unread ? ' style="font-weight:800"' : '';
@@ -215,8 +214,8 @@ export async function loadChatList(markViewed = false) {
         const lastStyle = unread ? ' style="font-weight:600;color:var(--ink)"' : '';
 
         return '<div class="chat-item" data-key="' + g.key + '">'
-          + '<div class="avatar">' + escapeHtml((sellerName || '\u03c0').slice(0, 1)) + '</div>'
-          + '<div class="t"><div class="name"' + nameStyle + '>' + escapeHtml(sellerName || '聊天') + unreadDot + '</div><div class="last"' + lastStyle + '>' + escapeHtml((last && last.text) || '') + '</div></div>'
+          + '<div class="avatar">' + escapeHtml((peerName || '\u03c0').slice(0, 1)) + '</div>'
+          + '<div class="t"><div class="name"' + nameStyle + '>' + escapeHtml(peerName || '聊天') + unreadDot + '</div><div class="last"' + lastStyle + '>' + escapeHtml((last && last.text) || '') + '</div></div>'
           + '<div class="time">' + timeAgo(g.last) + '</div>'
           + '</div>';
       })
@@ -289,10 +288,13 @@ async function openChatReal(item, otherUid) {
   document.getElementById('topTitle').textContent = '聊天';
   document.getElementById('topSub').textContent =
     '关于「' + (item.title || '闲置') + '」';
-  document.getElementById('chat-name').textContent = item.seller || '卖家';
+  // 买家侧对方是卖家，显示卖家名；卖家侧对方是买家，暂显示“买家”，避免显示自己
+  const isSeller = !!(item.owner_id && String(item.owner_id) === String(me));
+  const peerName = isSeller ? '买家' : (item.seller || '卖家');
+  document.getElementById('chat-name').textContent = peerName;
   document.getElementById('chat-sub').textContent =
     '关于「' + (item.title || '闲置') + '」';
-  document.getElementById('chat-avatar').textContent = (item.seller || '?').slice(0, 1);
+  document.getElementById('chat-avatar').textContent = peerName.slice(0, 1);
 
   // 纳入浏览器历史（系统返回键按真实路径逐级返回；标题快照进历史条目，popstate 时恢复）
   pushViewHistory('chat', '聊天', '关于「' + (item.title || '闲置') + '」');
